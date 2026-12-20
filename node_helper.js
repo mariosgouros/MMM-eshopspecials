@@ -105,7 +105,17 @@ module.exports = NodeHelper.create({
           console.log("MMM-eshopspecials: fetched " + html.length + " chars");
           const deal = self.parseDeal(html);
           console.log("MMM-eshopspecials: parsed:", JSON.stringify(deal));
-          self.sendSocketNotification("DEAL_RESULT", deal);
+
+          const send = (qr) => {
+            deal.qr = qr;
+            self.sendSocketNotification("DEAL_RESULT", deal);
+          };
+
+          if (deal.link) {
+            self.generateQR(deal.link).then(send);
+          } else {
+            send(null);
+          }
         } catch (e) {
           console.error("MMM-eshopspecials parse error:", e);
           self.sendSocketNotification("DEAL_RESULT", { error: "Failed to parse deal." });
@@ -126,6 +136,7 @@ module.exports = NodeHelper.create({
     let title = null;
     let price = null;
     let description = null;
+    let link = null;
     let m;
 
     // --- IMAGE ---
@@ -133,6 +144,18 @@ module.exports = NodeHelper.create({
       || html.match(/src=["'](https:\/\/www\.e-shop\.gr\/images\/eshopspecials[^"']+)["']/i)
       || html.match(/src=["'](https?:\/\/[^"']+\.(?:jpg|jpeg|png|webp))["']/i);
     if (m) image = m[1];
+
+    // --- PRODUCT LINK ---
+    // The product image is wrapped in an <a> tag that points to the product page:
+    // <a href="https://www.e-shop.gr/..."><img src=".../images/eshopspecials/product/..." class="img-responsive"></a>
+    m = html.match(/<a\s[^>]*href=["']([^"']+)["'][^>]*>\s*<img[^>]+src=["'][^"']*\/images\/eshopspecials\/product\/[^"']*["']/i)
+      || html.match(/<a\s[^>]*href=["']([^"']+)["'][^>]*>\s*<img[^>]*class=["']img-responsive["']/i);
+    if (m) {
+      link = m[1].replace(/&amp;/g, "&").trim();
+      if (link.startsWith("//")) link = "https:" + link;
+      else if (link.startsWith("/")) link = "https://www.e-shop.gr" + link;
+      if (!/^https?:\/\//i.test(link)) link = null;
+    }
 
     // --- TITLE ---
     m = html.match(/class="featured-price"[\s\S]*?<h2>([\s\S]*?)<\/h2>/i)
@@ -166,7 +189,38 @@ module.exports = NodeHelper.create({
     if (price) price = price.replace(/&euro;/g, "€").replace(/\u00a0/g, " ").trim();
     if (description) description = description.replace(/&euro;/g, "€").replace(/\u00a0/g, " ").trim();
 
-    return { image, title, price, description };
+    return { image, link, title, price, description };
+  },
+
+  // Generates a QR code (PNG data URL) for the given URL.
+  // Never rejects: resolves to null if the qrcode package is missing or fails,
+  // so the rest of the module keeps working.
+  generateQR: function (url) {
+    const self = this;
+    return new Promise(function (resolve) {
+      let QRCode;
+      try {
+        QRCode = require("qrcode");
+      } catch (e) {
+        if (!self.qrWarned) {
+          self.qrWarned = true;
+          console.warn("MMM-eshopspecials: qrcode package not found. Run: npm install inside the MMM-eshopspecials folder.");
+        }
+        return resolve(null);
+      }
+      QRCode.toDataURL(url, {
+        errorCorrectionLevel: "M",
+        margin: 2,
+        width: 300,
+        color: { dark: "#000000", light: "#ffffff" }
+      }, function (err, dataUrl) {
+        if (err) {
+          console.error("MMM-eshopspecials: QR generation failed:", err);
+          return resolve(null);
+        }
+        resolve(dataUrl);
+      });
+    });
   },
 
   stripTags: function (str) {

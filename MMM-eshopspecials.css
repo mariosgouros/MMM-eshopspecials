@@ -40,3 +40,23 @@
   margin-top: 6px;
   padding: 0 4px;
 }
+
+.MMM-eshopspecials .eshop-qr-wrapper {
+  margin-top: 12px;
+  text-align: center;
+}
+
+.MMM-eshopspecials .eshop-qr {
+  width: 100px;
+  height: 100px;
+  padding: 4px;
+  background: #fff;
+  border-radius: 4px;
+  box-sizing: content-box;
+}
+
+.MMM-eshopspecials .eshop-qr-caption {
+  font-size: 0.5em;
+  color: #888;
+  margin-top: 4px;
+}

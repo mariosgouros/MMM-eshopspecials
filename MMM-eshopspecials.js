@@ -5,6 +5,7 @@ Module.register("MMM-eshopspecials", {
     showImage: true,
     showPrice: true,
     showDescription: true,
+    showQR: false,
     maxDescriptionLength: 150,
     imageMaxWidth: "300px",
   },
@@ -94,6 +95,22 @@ Module.register("MMM-eshopspecials", {
       descEl.className = "eshop-description dimmed small";
       descEl.innerHTML = desc;
       wrapper.appendChild(descEl);
+    }
+
+    // QR code linking to the product page
+    if (this.config.showQR && this.deal.qr) {
+      const qrWrapper = document.createElement("div");
+      qrWrapper.className = "eshop-qr-wrapper";
+      const qrImg = document.createElement("img");
+      qrImg.src = this.deal.qr;
+      qrImg.className = "eshop-qr";
+      qrImg.alt = "QR code for the product page";
+      qrWrapper.appendChild(qrImg);
+      const caption = document.createElement("div");
+      caption.className = "eshop-qr-caption dimmed";
+      caption.innerHTML = "Scan to open the offer";
+      qrWrapper.appendChild(caption);
+      wrapper.appendChild(qrWrapper);
     }
 
     return wrapper;
